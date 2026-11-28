@@ -341,12 +341,32 @@ class PiotaHandler(http.server.SimpleHTTPRequestHandler):
                         kid_logs = json.load(f)
                 except Exception:
                     kid_logs = []
+            health_path = os.path.join(PVT_ROOT, "data", "token_health.json")
+            token_health = {"overall_status": "unknown", "warnings": [], "accounts": []}
+            if os.path.exists(health_path):
+                try:
+                    with open(health_path, "r", encoding="utf-8") as f:
+                        token_health = json.load(f)
+                except Exception:
+                    pass
             return self._send_json(200, {
                 "ok": True,
                 "last_synced_at": _get_last_synced_iso(items),
                 "items": items,
                 "kid_logs": kid_logs,
+                "token_health": token_health,
             })
+
+        if clean_path in ("/api/token-health", "/er-piotta/api/token-health"):
+            health_path = os.path.join(PVT_ROOT, "data", "token_health.json")
+            token_health = {"overall_status": "unknown", "warnings": [], "accounts": []}
+            if os.path.exists(health_path):
+                try:
+                    with open(health_path, "r", encoding="utf-8") as f:
+                        token_health = json.load(f)
+                except Exception:
+                    pass
+            return self._send_json(200, {"ok": True, **token_health})
 
         if clean_path in ("/api/tickets-state", "/er-piotta/api/tickets-state"):
             state_map = {}
