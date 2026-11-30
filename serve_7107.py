@@ -496,16 +496,66 @@ class PiotaHandler(http.server.SimpleHTTPRequestHandler):
             voice = str(payload.get("voice") or "Puck").strip()
             if not text:
                 return self._send_json(400, {"ok": False, "error": "Missing text"})
-            import hashlib, base64, wave, io, urllib.request, urllib.error
-            cache_key = hashlib.sha1(f"{voice}:{text}".encode("utf-8")).hexdigest()[:16]
-            wav_path = f"/tmp/er_piotta_tts_{cache_key}.wav"
+            import hashlib, base64, wave, re, urllib.request, urllib.error
+            today_str = datetime.date.today().isoformat()
+            cache_key = hashlib.sha1(f"v5:{today_str}:{voice}:{text}".encode("utf-8")).hexdigest()[:16]
+            wav_path = f"/tmp/er_piotta_tts_v5_{cache_key}.wav"
+            script_path = f"/tmp/er_piotta_tts_v5_{cache_key}.txt"
             if not os.path.exists(wav_path) or os.path.getsize(wav_path) < 100:
                 api_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or ""
                 if not api_key:
                     return self._send_json(502, {"ok": False, "error": "Missing GEMINI_API_KEY"})
-                url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key={api_key}"
+
+                # Step 1: Rewrite raw school shorthand/acronyms & dates into natural spoken Italian (fast flash-lite)
+                spoken_script = text
+                try:
+                    wds_it = ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"]
+                    today_d = datetime.date.today()
+                    today_it = f"{wds_it[today_d.weekday()]} {today_d.day}/{today_d.month}/{today_d.year}"
+                    rw_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key={api_key}"
+                    rw_prompt = (
+                        f"Oggi è {today_it}. Trasforma questi promemoria scolastici in un breve riassunto parlato in italiano "
+                        "naturale, caldo e discorsivo (2-3 frasi) rivolto a un papà.\n"
+                        "Regole OBBLIGATORIE:\n"
+                        "- NON fare una banale lettura letterale e NON pronunciare MAI acronimi o codici: "
+                        "traduci SATS/SATs/LZK/Lernzielkontrolle in 'compito in classe' o 'verifica', "
+                        "PTC in 'colloquio con gli insegnanti', Homework/HW in 'compiti a casa', [A+S] in 'per entrambi i bimbi', "
+                        "P3 in 'terza elementare', P1 in 'prima elementare'.\n"
+                        "- Traduci le materie in italiano naturale (Grammar & Punctuation -> inglese su grammatica e punteggiatura, Deutsch -> tedesco, Mathe/Mathematik -> matematica).\n"
+                        "- DATE NATURALI: usa SEMPRE espressioni relative colloquiali ('oggi', 'domani', 'dopodomani', 'giovedì', 'lunedì prossimo') "
+                        "e MAI codici o date numeriche se entro 10 giorni (MAI dire sigle inglesi come 'Thu 2 Dec' o 'Lun30').\n"
+                        "- Includi sia gli eventuali compiti in classe/verifiche sia cosa mettere nello zaino (es. pianoforte, spartiti, cartelline) in modo chiaro e discorsivo.\n"
+                        "- Niente emoji, parentesi o elenchi puntati: scrivi solo il testo pronto da leggere ad alta voce.\n\n"
+                        f"Testo sorgente:\n{text}"
+                    )
+                    rw_body = json.dumps({
+                        "contents": [{"parts": [{"text": rw_prompt}]}],
+                        "generationConfig": {"temperature": 0.3, "maxOutputTokens": 260},
+                    }).encode("utf-8")
+                    rw_req = urllib.request.Request(rw_url, data=rw_body, headers={"Content-Type": "application/json"}, method="POST")
+                    with urllib.request.urlopen(rw_req, timeout=12) as rw_resp:
+                        rw_data = json.loads(rw_resp.read().decode("utf-8"))
+                    candidate_txt = rw_data["candidates"][0]["content"]["parts"][0]["text"].strip()
+                    if candidate_txt:
+                        spoken_script = candidate_txt
+                except Exception as rw_err:
+                    # Deterministic fallback if rewrite model fails
+                    spoken_script = re.sub(r"\bSATs?\b|\bLZK\b|Lernzielkontrolle", "compito in classe", text, flags=re.IGNORECASE)
+                    spoken_script = re.sub(r"\bPTC\b", "colloquio con gli insegnanti", spoken_script, flags=re.IGNORECASE)
+                    spoken_script = re.sub(r"\bHomework\b|\bHW:?", "compiti a casa", spoken_script, flags=re.IGNORECASE)
+                    spoken_script = re.sub(r"\[A\+S\]", "per entrambi i bimbi", spoken_script)
+                    print(f"TTS rewrite fallback used: {rw_err}", file=sys.stderr)
+
+                try:
+                    with open(script_path, "w", encoding="utf-8") as sf:
+                        sf.write(spoken_script)
+                except Exception:
+                    pass
+
+                # Step 2: Synthesize studio Italian audio via Gemini 3.8 Flash TTS (pure spoken script, no meta-instructions!)
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent?key={api_key}"
                 req_body = json.dumps({
-                    "contents": [{"parts": [{"text": f"Leggi in modo caldo, naturale e amichevole in italiano: {text}"}]}],
+                    "contents": [{"parts": [{"text": spoken_script}]}],
                     "generationConfig": {
                         "responseModalities": ["AUDIO"],
                         "speechConfig": {

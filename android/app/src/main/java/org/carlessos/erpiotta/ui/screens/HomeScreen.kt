@@ -142,11 +142,58 @@ private fun buildStyledEventLine(it: PiotaItem): AnnotatedString = buildAnnotate
     }
 }
 
+private fun formatNaturalRelativeItalianDay(isoDate: String): String {
+    if (isoDate.length < 10) return ""
+    return try {
+        val d = java.time.LocalDate.parse(isoDate.take(10))
+        val today = java.time.LocalDate.now()
+        val diff = java.time.temporal.ChronoUnit.DAYS.between(today, d)
+        val wdsFull = listOf("lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica")
+        val wd = wdsFull[d.dayOfWeek.value - 1]
+        when {
+            diff == 0L -> "oggi"
+            diff == 1L -> "domani"
+            diff == 2L -> "dopodomani"
+            diff in 3L..6L -> wd
+            diff in 7L..13L -> "$wd prossimo"
+            diff < 0L -> wd
+            else -> "$wd ${d.dayOfMonth}"
+        }
+    } catch (_: Exception) {
+        ""
+    }
+}
+
+internal fun humanizeForItalianSpeech(raw: String): String {
+    var out = raw
+    val replacements = listOf(
+        Regex("""\[A\+S\]""", RegexOption.IGNORE_CASE) to "per entrambi i bimbi",
+        Regex("""\bSATs?\s+Grammar\s*&\s*Punctuation\b""", RegexOption.IGNORE_CASE) to "un compito in classe di inglese su grammatica e punteggiatura",
+        Regex("""\bSATs?\b""", RegexOption.IGNORE_CASE) to "un compito in classe",
+        Regex("""\bLZK\b|Lernzielkontrolle""", RegexOption.IGNORE_CASE) to "una verifica in classe",
+        Regex("""\bPTC\b""", RegexOption.IGNORE_CASE) to "colloquio con gli insegnanti",
+        Regex("""\bHomework:?\b|\bHW:?""", RegexOption.IGNORE_CASE) to "compiti a casa di",
+        Regex("""\bGrammar\s*&\s*Punctuation\b""", RegexOption.IGNORE_CASE) to "grammatica e punteggiatura inglese",
+        Regex("""\bDeutsch\b""", RegexOption.IGNORE_CASE) to "tedesco",
+        Regex("""\bMathematik\b|\bMathe\b""", RegexOption.IGNORE_CASE) to "matematica",
+        Regex("""\bEnglish\b""", RegexOption.IGNORE_CASE) to "inglese",
+        Regex("""\bPrimary 3\b|\bP3\b""") to "terza elementare",
+        Regex("""\bPrimary 1\b|\bP1\b""") to "prima elementare",
+    )
+    for ((rx, rep) in replacements) {
+        out = rx.replace(out, rep)
+    }
+    return out.replace(Regex("""\s+"""), " ").trim()
+}
+
 private fun buildSynopsisData(items: List<PiotaItem>, emptyMsg: String): SynopsisData {
     val top = items.take(4)
-    val plain = if (top.isEmpty()) emptyMsg else top.joinToString(". ") {
-        "${formatCompactDayNoSpace(it.primaryDate)}: ${it.cleanTitle}"
-    }
+    val plain = if (top.isEmpty()) emptyMsg else humanizeForItalianSpeech(
+        top.joinToString(". ") {
+            val relDay = formatNaturalRelativeItalianDay(it.primaryDate)
+            if (relDay.isNotBlank()) "$relDay: ${it.cleanTitle}" else it.cleanTitle
+        }
+    )
     return SynopsisData(items = top, emptyMsg = emptyMsg, plain = plain)
 }
 
@@ -200,7 +247,7 @@ private suspend fun fetchGeminiTtsWav(cacheDir: File, cardId: String, text: Stri
             val payload = """{"text":${Json.encodeToString(text)},"voice":${Json.encodeToString(voice)}}"""
             conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
             if (conn.responseCode == 200) {
-                val outFile = File(cacheDir, "tts_${cardId}_${text.hashCode()}.wav")
+                val outFile = File(cacheDir, "tts_v3_${cardId}_${text.hashCode()}.wav")
                 conn.inputStream.use { inp -> outFile.outputStream().use { inp.copyTo(it) } }
                 if (outFile.length() > 100) return@withContext outFile
             }
