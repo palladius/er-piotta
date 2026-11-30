@@ -177,8 +177,7 @@ internal fun humanizeForItalianSpeech(raw: String): String {
         Regex("""\bDeutsch\b""", RegexOption.IGNORE_CASE) to "tedesco",
         Regex("""\bMathematik\b|\bMathe\b""", RegexOption.IGNORE_CASE) to "matematica",
         Regex("""\bEnglish\b""", RegexOption.IGNORE_CASE) to "inglese",
-        Regex("""\bPrimary 3\b|\bP3\b""") to "terza elementare",
-        Regex("""\bPrimary 1\b|\bP1\b""") to "prima elementare",
+        Regex("""\bPrimary 3\b|\bP3\b|\bPrimary 1\b|\bP1\b""", RegexOption.IGNORE_CASE) to "",
     )
     for ((rx, rep) in replacements) {
         out = rx.replace(out, rep)
@@ -188,12 +187,18 @@ internal fun humanizeForItalianSpeech(raw: String): String {
 
 private fun buildSynopsisData(items: List<PiotaItem>, emptyMsg: String): SynopsisData {
     val top = items.take(4)
-    val plain = if (top.isEmpty()) emptyMsg else humanizeForItalianSpeech(
-        top.joinToString(". ") {
-            val relDay = formatNaturalRelativeItalianDay(it.primaryDate)
-            if (relDay.isNotBlank()) "$relDay: ${it.cleanTitle}" else it.cleanTitle
+    val plain = if (top.isEmpty()) emptyMsg else {
+        // Group items by relative day so we never repeat "oggi ..., oggi ..., oggi ..."
+        val grouped = linkedMapOf<String, MutableList<String>>()
+        top.forEach { ev ->
+            val relDay = formatNaturalRelativeItalianDay(ev.primaryDate)
+            grouped.getOrPut(relDay) { mutableListOf() }.add(humanizeForItalianSpeech(ev.cleanTitle))
         }
-    )
+        grouped.entries.joinToString(". ") { (day, titles) ->
+            val joined = titles.joinToString(" e ")
+            if (day.isNotBlank()) "$day $joined" else joined
+        }
+    }
     return SynopsisData(items = top, emptyMsg = emptyMsg, plain = plain)
 }
 
@@ -358,7 +363,7 @@ fun HomeScreen(
             isSpeaking = speakingCardId == "ale",
             isLoading = loadingCardId == "ale",
             onToggleAudio = {
-                toggleSpeak("ale", "Ciao! Ecco cosa bolle in pentola per Alessandro in Primary 3: ${aleSyn.plain}", "Puck")
+                toggleSpeak("ale", "Per Alessandro: ${aleSyn.plain}", "Puck")
             },
             onClick = onOpenAle,
             onOpenItem = onOpenItem,
@@ -378,7 +383,7 @@ fun HomeScreen(
             isSpeaking = speakingCardId == "seby",
             isLoading = loadingCardId == "seby",
             onToggleAudio = {
-                toggleSpeak("seby", "Ciao! Ecco cosa c'è per Sebastian in Primary 1: ${sebSyn.plain}", "Kore")
+                toggleSpeak("seby", "Per Sebastian: ${sebSyn.plain}", "Kore")
             },
             onClick = onOpenSeby,
             onOpenItem = onOpenItem,

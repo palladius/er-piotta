@@ -498,9 +498,9 @@ class PiotaHandler(http.server.SimpleHTTPRequestHandler):
                 return self._send_json(400, {"ok": False, "error": "Missing text"})
             import hashlib, base64, wave, re, urllib.request, urllib.error
             today_str = datetime.date.today().isoformat()
-            cache_key = hashlib.sha1(f"v5:{today_str}:{voice}:{text}".encode("utf-8")).hexdigest()[:16]
-            wav_path = f"/tmp/er_piotta_tts_v5_{cache_key}.wav"
-            script_path = f"/tmp/er_piotta_tts_v5_{cache_key}.txt"
+            cache_key = hashlib.sha1(f"v6:{today_str}:{voice}:{text}".encode("utf-8")).hexdigest()[:16]
+            wav_path = f"/tmp/er_piotta_tts_v6_{cache_key}.wav"
+            script_path = f"/tmp/er_piotta_tts_v6_{cache_key}.txt"
             if not os.path.exists(wav_path) or os.path.getsize(wav_path) < 100:
                 api_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or ""
                 if not api_key:
@@ -515,16 +515,16 @@ class PiotaHandler(http.server.SimpleHTTPRequestHandler):
                     rw_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key={api_key}"
                     rw_prompt = (
                         f"Oggi è {today_it}. Trasforma questi promemoria scolastici in un breve riassunto parlato in italiano "
-                        "naturale, caldo e discorsivo (2-3 frasi) rivolto a un papà.\n"
+                        "naturale, caldo e conciso (2-3 frasi) rivolto a un papà.\n"
                         "Regole OBBLIGATORIE:\n"
-                        "- NON fare una banale lettura letterale e NON pronunciare MAI acronimi o codici: "
-                        "traduci SATS/SATs/LZK/Lernzielkontrolle in 'compito in classe' o 'verifica', "
-                        "PTC in 'colloquio con gli insegnanti', Homework/HW in 'compiti a casa', [A+S] in 'per entrambi i bimbi', "
-                        "P3 in 'terza elementare', P1 in 'prima elementare'.\n"
+                        "- NON nominare MAI la classe dei bimbi (NON dire 'terza elementare', 'prima elementare', 'Primary 3', 'Primary 1', 'P3' o 'P1': il papà lo sa già!).\n"
+                        "- RAGGRUPPA per giorno senza mai ripetere lo stesso giorno (es. dì 'Oggi Alessandro ha...' una sola volta e poi elenca tutto in modo fluido, NON 'oggi..., oggi..., oggi...').\n"
+                        "- NON pronunciare MAI acronimi o codici: traduci SATS/SATs/LZK/Lernzielkontrolle in 'compito in classe' o 'verifica', "
+                        "PTC in 'colloquio con gli insegnanti', Homework/HW in 'compiti a casa', [A+S] in 'per entrambi i bimbi'.\n"
                         "- Traduci le materie in italiano naturale (Grammar & Punctuation -> inglese su grammatica e punteggiatura, Deutsch -> tedesco, Mathe/Mathematik -> matematica).\n"
-                        "- DATE NATURALI: usa SEMPRE espressioni relative colloquiali ('oggi', 'domani', 'dopodomani', 'giovedì', 'lunedì prossimo') "
-                        "e MAI codici o date numeriche se entro 10 giorni (MAI dire sigle inglesi come 'Thu 2 Dec' o 'Lun30').\n"
-                        "- Includi sia gli eventuali compiti in classe/verifiche sia cosa mettere nello zaino (es. pianoforte, spartiti, cartelline) in modo chiaro e discorsivo.\n"
+                        "- DATE NATURALI: usa espressioni relative colloquiali ('oggi', 'domani', 'dopodomani', 'giovedì', 'lunedì prossimo') "
+                        "e MAI sigle o date numeriche se entro 10 giorni.\n"
+                        "- Includi sia eventuali verifiche/compiti sia cosa mettere nello zaino (pianoforte, spartiti, cartelline).\n"
                         "- Niente emoji, parentesi o elenchi puntati: scrivi solo il testo pronto da leggere ad alta voce.\n\n"
                         f"Testo sorgente:\n{text}"
                     )

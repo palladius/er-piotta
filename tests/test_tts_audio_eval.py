@@ -121,10 +121,17 @@ class TestErPiottaTtsAudioEval(unittest.TestCase):
             f"Transcript missing subject (grammatica/punteggiatura/inglese): {transcript!r}",
         )
 
-        # 3. Must use natural relative day phrasing ("oggi")
-        self.assertIn("oggi", low, f"Transcript should say 'oggi': {transcript!r}")
+        # 3. Must use natural relative day phrasing ("oggi") WITHOUT repeating it pleonastically
+        oggi_count = len(re.findall(r"\boggi\b", low))
+        self.assertEqual(oggi_count, 1, f"Expected 'oggi' once (grouped by day), got {oggi_count}: {transcript!r}")
 
-        # 4. Must NOT read raw acronyms or raw English date codes
+        # 4. Must NOT mention pleonastic school grades (terza/prima elementare, Primary 3/1, P3/P1)
+        self.assertIsNone(
+            re.search(r"elementar|primary\s*[13]|\bp3\b|\bp1\b", low),
+            f"Transcript mentioned pleonastic school grade: {transcript!r}",
+        )
+
+        # 5. Must NOT read raw acronyms or raw English date codes
         self.assertIsNone(
             re.search(r"\bsats\b|\bs\.a\.t\.s\b|\blzk\b|\bptc\b", low),
             f"Transcript leaked raw acronym (SATS/LZK/PTC): {transcript!r}",
