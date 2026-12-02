@@ -62,7 +62,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
 
-private val TEST_KEYWORDS = listOf("test", "lzk", "lernzielkontrolle", "sats", "assessment", "verifica", "esame")
+private val TEST_KEYWORDS = listOf("test", "lzk", "lernzielkontrolle", "sats", "satz", "compito in classe", "assessment", "verifica", "esame")
 private val HW_KEYWORDS = listOf("homework", "hw:", "compiti", "ripasso", "übungsheft", "schreibheft", "ziffern")
 private val ZAINO_KEYWORDS = listOf("zaino", "piano", "spartiti", "cartellina", "reading book", "spelling folder", "library", "biblioteca")
 
@@ -116,10 +116,32 @@ private fun isWeekendDate(isoDate: String): Boolean {
     }
 }
 
+private fun subjectEmojiFor(title: String): String {
+    val low = title.lowercase()
+    return when {
+        listOf("piano", "pianoforte", "spartit", "music").any { low.contains(it) } -> "🎹"
+        listOf("math", "mathe", "matematica", "ziffern").any { low.contains(it) } -> "🧮"
+        listOf("francese", "französisch", "french").any { low.contains(it) } -> "🇫🇷"
+        listOf("deutsch", "german", "tedesco", "schreibheft", "sprachstarken", "bibliothek").any { low.contains(it) } -> "🇩🇪"
+        listOf("english", "inglese", "reading", "spelling", "grammar", "punctuation", "sats").any { low.contains(it) } -> "🇬🇧"
+        else -> ""
+    }
+}
+
+private fun formatVisualTitle(rawTitle: String): String {
+    var out = rawTitle
+    out = Regex("""\bSATs?\b""", RegexOption.IGNORE_CASE).replace(out, "Compito in classe:")
+    out = Regex("""\bLZK\b|Lernzielkontrolle""", RegexOption.IGNORE_CASE).replace(out, "Verifica:")
+    out = Regex("""Compito in classe:\s*:""").replace(out, "Compito in classe:")
+    val subj = subjectEmojiFor(rawTitle)
+    return if (subj.isNotEmpty() && !out.contains(subj)) "$subj $out" else out
+}
+
 private fun buildStyledEventLine(it: PiotaItem): AnnotatedString = buildAnnotatedString {
     val icon = semanticIconFor(it.cleanTitle)
     val dateCompact = formatCompactDayNoSpace(it.primaryDate)
     val weekend = isWeekendDate(it.primaryDate)
+    val displayTitle = formatVisualTitle(it.cleanTitle)
     // Distinct deep violet for Weekend (Sab/Dom), boring muted slate gray for Mon-Fri
     val dateColor = if (weekend) Color(0xFF7C3AED) else Color(0xFF64748B)
     val dateWeight = if (weekend) FontWeight.Bold else FontWeight.Medium
@@ -128,16 +150,16 @@ private fun buildStyledEventLine(it: PiotaItem): AnnotatedString = buildAnnotate
     }
     when {
         isUrgentTest(it.cleanTitle) -> withStyle(SpanStyle(color = PiotaColors.TestAccent, fontWeight = FontWeight.Bold)) {
-            append(it.cleanTitle)
+            append(displayTitle)
         }
         isHomework(it.cleanTitle) -> withStyle(SpanStyle(color = PiotaColors.HwAccent, fontWeight = FontWeight.SemiBold)) {
-            append(it.cleanTitle)
+            append(displayTitle)
         }
         isZaino(it.cleanTitle) -> withStyle(SpanStyle(color = PiotaColors.EventAccent, fontWeight = FontWeight.SemiBold)) {
-            append(it.cleanTitle)
+            append(displayTitle)
         }
         else -> withStyle(SpanStyle(color = PiotaColors.Ink, fontWeight = FontWeight.Medium)) {
-            append(it.cleanTitle)
+            append(displayTitle)
         }
     }
 }
@@ -168,8 +190,8 @@ internal fun humanizeForItalianSpeech(raw: String): String {
     var out = raw
     val replacements = listOf(
         Regex("""\[A\+S\]""", RegexOption.IGNORE_CASE) to "per entrambi i bimbi",
-        Regex("""\bSATs?\s+Grammar\s*&\s*Punctuation\b""", RegexOption.IGNORE_CASE) to "un compito in classe di inglese su grammatica e punteggiatura",
-        Regex("""\bSATs?\b""", RegexOption.IGNORE_CASE) to "un compito in classe",
+        Regex("""\b(?:SATs?|SATZ|Satz|Compito in classe)\s+Grammar\s*&\s*Punctuation\b""", RegexOption.IGNORE_CASE) to "il compito in classe di inglese su grammatica e punteggiatura",
+        Regex("""\b(?:SATs?|SATZ|Satz)\b""", RegexOption.IGNORE_CASE) to "il compito in classe",
         Regex("""\bLZK\b|Lernzielkontrolle""", RegexOption.IGNORE_CASE) to "una verifica in classe",
         Regex("""\bPTC\b""", RegexOption.IGNORE_CASE) to "colloquio con gli insegnanti",
         Regex("""\bHomework:?\b|\bHW:?""", RegexOption.IGNORE_CASE) to "compiti a casa di",

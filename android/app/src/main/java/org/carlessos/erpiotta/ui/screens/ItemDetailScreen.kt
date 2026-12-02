@@ -50,9 +50,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -263,11 +269,83 @@ fun ItemDetailScreen(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                val rawBody = item.body.ifBlank { "Nessun testo aggiuntivo." }
+                val urlRegex = remember { Regex("""https?://[^\s<>)\]]+""") }
+                val foundUrls = remember(rawBody) {
+                    urlRegex.findAll(rawBody).map { it.value.trimEnd('.', ',', ';') }.distinct().toList()
+                }
+                val linkifiedBody = remember(rawBody) {
+                    buildAnnotatedString {
+                        var lastIdx = 0
+                        for (m in urlRegex.findAll(rawBody)) {
+                            if (m.range.first > lastIdx) {
+                                append(rawBody.substring(lastIdx, m.range.first))
+                            }
+                            val cleanUrl = m.value.trimEnd('.', ',', ';')
+                            withLink(
+                                LinkAnnotation.Url(
+                                    url = cleanUrl,
+                                    styles = TextLinkStyles(
+                                        style = SpanStyle(
+                                            color = PiotaColors.AleInk,
+                                            textDecoration = TextDecoration.Underline,
+                                            fontWeight = FontWeight.Medium,
+                                        ),
+                                    ),
+                                )
+                            ) {
+                                append(cleanUrl)
+                            }
+                            val trailing = m.value.substring(cleanUrl.length)
+                            if (trailing.isNotEmpty()) append(trailing)
+                            lastIdx = m.range.last + 1
+                        }
+                        if (lastIdx < rawBody.length) {
+                            append(rawBody.substring(lastIdx))
+                        }
+                    }
+                }
                 Text(
-                    text = item.body.ifBlank { "Nessun testo aggiuntivo." },
+                    text = linkifiedBody,
                     style = MaterialTheme.typography.bodyMedium,
                     color = PiotaColors.Ink,
                 )
+
+                val actionLinks = foundUrls.filterNot { it in item.photoUrls }
+                if (actionLinks.isNotEmpty()) {
+                    Surface(
+                        color = PiotaColors.AleBg,
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, PiotaColors.AleBorder),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = "LINK COLLEGATI",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = PiotaColors.AleInk,
+                            )
+                            actionLinks.forEach { url ->
+                                val hostLabel = try {
+                                    android.net.Uri.parse(url).host?.removePrefix("www.") ?: url
+                                } catch (_: Exception) {
+                                    url
+                                }
+                                OutlinedButton(
+                                    onClick = { onOpenExternalUrl(url) },
+                                    shape = RoundedCornerShape(7.dp),
+                                ) {
+                                    Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Apri $hostLabel", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+                }
 
                 if (item.photoUrls.isNotEmpty()) {
                     Surface(

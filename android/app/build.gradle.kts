@@ -13,8 +13,8 @@ android {
         applicationId = "org.carlessos.erpiotta"
         minSdk = 29
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.4.5"
+        versionCode = 9
+        versionName = "0.4.6"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "API_BASE_URL", "\"http://192.168.86.234:7107\"")
