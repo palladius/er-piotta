@@ -1,5 +1,44 @@
 [
   {
+    "id": "event_20261207_monday_routine_kate",
+    "type": "event",
+    "source": "piotta_ai_gcal",
+    "title": "🎹 [A+S] Routine Lunedì (16:30–19:30): Cibo, S.T.R.O.N.G. + Piano Seby",
+    "body": "📋 AZIONI DEL LUNEDÌ (da Kate per Riccardo):\n\n• 17:30 SHARP — Ritiro Ale a S.T.R.O.N.G. Club.\n• 🍎 SNACK VELOCI — Tieni un paio di snack pronti in tasca/zaino (tra S.T.R.O.N.G. e piano i bimbi si innervosiscono in fretta se hanno fame!).\n• 🔑 CODICE PORTA TANDEM: 1️⃣ 5️⃣ 7️⃣ 4️⃣ 1️⃣ 2️⃣ 🆗 (attivo 07:30–09:00 e 15:45–18:30).\n• ~17:55 — Arriva a Tandem IMS (Seefeldstrasse 111) e vai nella classe di Alessandro.\n• 18:00–18:30 — Lezione di pianoforte di Seby (ricorda gli spartiti!). Intanto intrattieni Ale (di solito ha compiti).\n• ⚠️ REGOLA 18:30 — NON uscire dall'edificio Tandem dopo le 18:30 se devi rientrare: il codice porta si disattiva!\n• 🍝 CENA VELOCE — Falli mangiare subito appena finito.\n\n📞 Telefono Tandem: +41 43 500 10 30\n📍 Google Maps: https://maps.google.com/?q=Tandem+IMS+Seefeldstrasse+111+8008+Zurich",
+    "event_date": "2026-12-07",
+    "datestart": "2026-12-07T16:30:00+01:00",
+    "dateend": "2026-12-07T19:30:00+01:00",
+    "created_date": "2026-12-06",
+    "created_at": "2026-12-06T19:25:00+01:00",
+    "date_text": "7 Dic",
+    "kid_code": "A+S",
+    "target_kids": [
+      "Ale",
+      "Seby"
+    ],
+    "classes": [
+      "P3",
+      "P1"
+    ],
+    "nature": "action_required",
+    "urgency": "high",
+    "sender_name": "Kate · Routine Lunedì",
+    "sender_email": "kate.knight1981@gmail.com",
+    "sender_short": "🎹Lunedì",
+    "consumption": {
+      "archived": false,
+      "read_by_riccardo": false,
+      "read_by_kate": true
+    },
+    "ticket": {
+      "required": true,
+      "owner": "Riccardo",
+      "status": "open",
+      "due_date": "2026-12-07",
+      "note": "Porta: 157412 + OK"
+    }
+  },
+  {
     "id": "alert_pr1-pr6-french-lessons-news",
     "type": "alert",
     "title": "PR1-PR6 French lessons news",

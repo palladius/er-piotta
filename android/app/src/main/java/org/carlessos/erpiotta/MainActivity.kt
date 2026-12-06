@@ -25,14 +25,20 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.Key
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -104,6 +110,7 @@ fun ErPiottaApp(repo: PiotaRepository) {
     var kidFilter by remember { mutableStateOf(KidFilter.ALL) }
     var isSyncing by remember { mutableStateOf(false) }
     var showIconLightbox by remember { mutableStateOf(false) }
+    var showTandemInfo by remember { mutableStateOf(false) }
 
     // Intercept system Back gesture/button whenever inside a detail screen, modal sheet, or non-root tab!
     BackHandler(enabled = navState.canNavigateBack) {
@@ -214,6 +221,13 @@ fun ErPiottaApp(repo: PiotaRepository) {
                         }
                     },
                     actions = {
+                        IconButton(onClick = { showTandemInfo = true }) {
+                            Icon(
+                                imageVector = Icons.Outlined.Key,
+                                contentDescription = "Codice porta e contatti Tandem",
+                                tint = Color(0xFFD97706),
+                            )
+                        }
                         IconButton(onClick = { refreshFromServer(showToast = true) }, enabled = !isSyncing) {
                             Icon(
                                 imageVector = Icons.Outlined.Refresh,
@@ -361,6 +375,87 @@ fun ErPiottaApp(repo: PiotaRepository) {
                     onOpenUrl = ::openExternalUrl,
                     onAddNewLog = { navState = navState.openQuickLog("Ale") },
                 )
+            }
+        }
+    }
+
+    if (showTandemInfo) {
+        Dialog(onDismissRequest = { showTandemInfo = false }) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = PiotaColors.Surface,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        text = "🏫 Tandem IMS · Porta & Contatti",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PiotaColors.Ink,
+                    )
+                    Surface(
+                        color = Color(0xFFFFFBEB),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(14.dp),
+                        ) {
+                            Text(
+                                text = "CODICE PORTA PRINCIPALE",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFB45309),
+                            )
+                            Text(
+                                text = "1️⃣ 5️⃣ 7️⃣ 4️⃣ 1️⃣ 2️⃣ 🆗",
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = "Attivo 07:30–09:00 e 15:45–18:30\n⚠️ Non uscire dopo le 18:30 se devi rientrare!",
+                                fontSize = 12.sp,
+                                color = Color(0xFF92400E),
+                            )
+                        }
+                    }
+                    Button(
+                        onClick = { openExternalUrl("tel:+41435001030") },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669)),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(Icons.Outlined.Phone, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Text("  Chiama Tandem · +41 43 500 10 30", fontWeight = FontWeight.SemiBold)
+                    }
+                    OutlinedButton(
+                        onClick = { openExternalUrl("https://maps.google.com/?q=Tandem+IMS+Seefeldstrasse+111+8008+Zurich") },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(Icons.Outlined.LocationOn, contentDescription = null, tint = PiotaColors.AleInk, modifier = Modifier.size(18.dp))
+                        Text("  Seefeldstrasse 111, Zürich (Maps)", color = PiotaColors.Ink, fontWeight = FontWeight.Medium)
+                    }
+                    HorizontalDivider(color = PiotaColors.Border)
+                    Text(
+                        text = "🎹 Routine Lunedì: porta snack veloci · 17:30 S.T.R.O.N.G. Club · 17:55 Tandem · 18:00–18:30 Piano Seby (intrattieni Ale) · cena veloce.",
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        color = PiotaColors.Muted,
+                    )
+                    OutlinedButton(
+                        onClick = { showTandemInfo = false },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Chiudi", color = PiotaColors.Ink)
+                    }
+                }
             }
         }
     }
