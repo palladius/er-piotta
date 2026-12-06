@@ -215,7 +215,7 @@ private fun TodoItemCard(
     onOpen: () -> Unit,
     onArchive: () -> Unit,
 ) {
-    val isTest = listOf("test", "lzk", "sats", "assessment").any { item.cleanTitle.lowercase().contains(it) }
+    val isTest = listOf("test", "lzk", "sats", "satz", "compito in classe", "assessment").any { item.cleanTitle.lowercase().contains(it) }
     val borderColor = when {
         isTest -> Color(0xFFFCA5A5)
         item.isAiLayer -> PiotaColors.BothBorder

@@ -191,6 +191,7 @@ object AgentsPolicyFilter {
             .removePrefix("🤖 [Ale] ")
             .removePrefix("🤖 [Seby] ")
             .removePrefix("🤖 [A+S] ")
+            .replace(Regex("""\b(?:SATS|SATs|SATZ|Satz)\b"""), "Compito in classe")
             .trim()
 
         val kidCode = when {
@@ -256,7 +257,7 @@ object AgentsPolicyFilter {
         val isArchived = (raw.consumption?.archived == true) || isAutoExpired
 
         val isAction = raw.nature == "action_required" || (raw.ticket?.required == true) ||
-            listOf("test", "lzk", "sats", "homework", "hw:", "schuhgrösse", "silvesterlauf", "ptc", "zaino", "ripasso")
+            listOf("test", "lzk", "sats", "satz", "compito in classe", "homework", "hw:", "schuhgrösse", "silvesterlauf", "ptc", "zaino", "ripasso")
                 .any { cleanTitle.lowercase().contains(it) }
 
         return PiotaItem(
@@ -288,8 +289,8 @@ object PreviewFixtures {
         PiotaItem(
             id = "event_gcal_p3_20261130_sats",
             type = "event",
-            title = "[P3 Ale] SATS Grammar & Punctuation",
-            cleanTitle = "SATS Grammar & Punctuation",
+            title = "[P3 Ale] Compito in classe Grammar & Punctuation",
+            cleanTitle = "Compito in classe Grammar & Punctuation",
             body = "Primary 3 Grammar, Punctuation & Spelling SATs assessment in class with Miss Jessica Penrose.",
             snippet = "Primary 3 Grammar, Punctuation & Spelling SATs assessment in class with Miss Jessica Penrose.",
             kidCode = "Ale",
