@@ -1,9 +1,18 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
 }
+
+val localProps = Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+val cloudFeedUrl = (localProps.getProperty("piotta.cloud.url") ?: "").trim()
+val cloudFeedKey = (localProps.getProperty("piotta.cloud.key") ?: "").trim()
 
 android {
     namespace = "org.carlessos.erpiotta"
@@ -13,10 +22,12 @@ android {
         applicationId = "org.carlessos.erpiotta"
         minSdk = 29
         targetSdk = 35
-        versionCode = 13
-        versionName = "0.4.10"
+        versionCode = 14
+        versionName = "0.5.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "CLOUD_FEED_URL", "\"$cloudFeedUrl\"")
+        buildConfigField("String", "CLOUD_FEED_KEY", "\"$cloudFeedKey\"")
         buildConfigField("String", "API_BASE_URL", "\"http://100.64.182.83:7107\"")
         buildConfigField("String", "API_FALLBACK_URL", "\"http://192.168.1.182:7107\"")
     }

@@ -26,12 +26,21 @@ private data class TokenHealthPayload(
 )
 
 @Serializable
+private data class WatchdogPayload(
+    val stale_hours: Double? = null,
+    val stale_days: Double? = null,
+    val is_stale_alert: Boolean = false,
+    val message: String? = null,
+)
+
+@Serializable
 private data class MobileFeedResponse(
     val ok: Boolean = false,
     val last_synced_at: String? = null,
     val items: List<RawFeedItem> = emptyList(),
     val kid_logs: List<KidLogEntry> = emptyList(),
     val token_health: TokenHealthPayload? = null,
+    val watchdog: WatchdogPayload? = null,
 )
 
 data class SyncOutcome(
@@ -39,6 +48,7 @@ data class SyncOutcome(
     val logs: List<KidLogEntry>,
     val lastSyncedAtIso: String,
     val tokenWarnings: List<String>,
+    val watchdogAlert: String? = null,
 )
 
 class PiotaRepository(private val context: Context) {
@@ -160,6 +170,12 @@ class PiotaRepository(private val context: Context) {
         }
     }
 
+    private val feedCandidateUrls: List<Pair<String, String>> = listOf(
+        BuildConfig.CLOUD_FEED_URL.trimEnd('/') to BuildConfig.CLOUD_FEED_KEY,
+        BuildConfig.API_BASE_URL.trimEnd('/') to "",
+        BuildConfig.API_FALLBACK_URL.trimEnd('/') to "",
+    ).filter { it.first.isNotBlank() }.distinctBy { it.first }
+
     private val candidateBaseUrls: List<String> = listOf(
         BuildConfig.API_BASE_URL,
         BuildConfig.API_FALLBACK_URL,
@@ -173,12 +189,15 @@ class PiotaRepository(private val context: Context) {
 
     suspend fun syncFromServer(): SyncOutcome? = withContext(Dispatchers.IO) {
         val errs = mutableListOf<String>()
-        for (baseUrl in candidateBaseUrls) {
+        for ((baseUrl, apiKey) in feedCandidateUrls) {
             try {
                 val conn = (URL("$baseUrl/api/mobile-feed").openConnection() as HttpURLConnection).apply {
                     connectTimeout = 3500
                     readTimeout = 12000
                     requestMethod = "GET"
+                    if (apiKey.isNotBlank()) {
+                        setRequestProperty("X-Piotta-Key", apiKey)
+                    }
                 }
                 val code = conn.responseCode
                 if (code == 200) {
@@ -195,11 +214,13 @@ class PiotaRepository(private val context: Context) {
                             prefs.edit().putString("kid_logs_json", json.encodeToString(resp.kid_logs)).apply()
                         }
                         lastSyncError = ""
+                        val wdAlert = if (resp.watchdog?.is_stale_alert == true) resp.watchdog.message else null
                         return@withContext SyncOutcome(
                             items = parseAndFilter(encodedItems),
                             logs = if (resp.kid_logs.isNotEmpty()) resp.kid_logs else loadLocalLogs(),
                             lastSyncedAtIso = syncedIso,
                             tokenWarnings = resp.token_health?.warnings ?: emptyList(),
+                            watchdogAlert = wdAlert,
                         )
                     } else {
                         errs.add("$baseUrl: empty feed")

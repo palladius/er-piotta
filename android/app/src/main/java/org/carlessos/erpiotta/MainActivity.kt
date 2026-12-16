@@ -112,6 +112,7 @@ fun ErPiottaApp(repo: PiotaRepository) {
     var syncOffline by remember { mutableStateOf(false) }
     var lastSyncedIso by remember { mutableStateOf(repo.lastSyncedAtIso()) }
     var tokenWarnings by remember { mutableStateOf<List<String>>(emptyList()) }
+    var watchdogAlert by remember { mutableStateOf<String?>(null) }
     var showIconLightbox by remember { mutableStateOf(false) }
     var showTandemInfo by remember { mutableStateOf(false) }
 
@@ -123,7 +124,8 @@ fun ErPiottaApp(repo: PiotaRepository) {
             null
         }
     }
-    val isStaleData = syncOffline || (staleHours == null) || (staleHours >= 12L)
+    val isWatchdogRed = watchdogAlert != null || syncOffline || (staleHours == null) || (staleHours >= 72L)
+    val isStaleData = isWatchdogRed || (staleHours != null && staleHours >= 24L)
     val syncLabel = remember(lastSyncedIso, syncOffline, isSyncing) {
         when {
             isSyncing -> "Sincronizzazione..."
@@ -157,6 +159,7 @@ fun ErPiottaApp(repo: PiotaRepository) {
                 logs = synced.logs
                 lastSyncedIso = synced.lastSyncedAtIso
                 tokenWarnings = synced.tokenWarnings
+                watchdogAlert = synced.watchdogAlert
                 if (showToast) snackbar.showSnackbar("Sincronizzato con Er Piotta (${items.size} elementi)")
             } else {
                 syncOffline = true
@@ -265,19 +268,24 @@ fun ErPiottaApp(repo: PiotaRepository) {
                 )
                 if (isStaleData && !isSyncing) {
                     Surface(
-                        color = Color(0xFFDC2626),
+                        color = if (isWatchdogRed) Color(0xFFDC2626) else Color(0xFFD97706),
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { refreshFromServer(showToast = true) },
                     ) {
-                        val msg = if (syncOffline) {
-                            val detail = repo.lastSyncError.take(90)
-                            if (detail.isNotBlank()) "⚠️ OFFLINE ($detail) · Tocca per riprovare"
-                            else "⚠️ OFFLINE — Controlla Tailscale/WiFi e tocca per riprovare"
-                        } else if (staleHours != null) {
-                            "⚠️ DATI VECCHI (${staleHours}h fa) — Tocca qui per aggiornare"
-                        } else {
-                            "⚠️ DATI IN CACHE LOCALE — Tocca qui per sincronizzare con pupurabbux"
+                        val msg = when {
+                            watchdogAlert != null -> watchdogAlert!!
+                            syncOffline -> {
+                                val detail = repo.lastSyncError.take(90)
+                                if (detail.isNotBlank()) "⚠️ OFFLINE ($detail) · Tocca per riprovare"
+                                else "⚠️ OFFLINE — Controlla internet/Tailscale e tocca per riprovare"
+                            }
+                            staleHours != null && staleHours >= 72L ->
+                                "🚨 WATCHDOG: pupurabbux non sincronizza da ${staleHours / 24} giorni! Controlla PC o token OAuth"
+                            staleHours != null ->
+                                "⚠️ Dati di ${staleHours}h fa — Tocca qui per aggiornare"
+                            else ->
+                                "⚠️ DATI IN CACHE LOCALE — Tocca qui per sincronizzare"
                         }
                         Text(
                             text = msg,
