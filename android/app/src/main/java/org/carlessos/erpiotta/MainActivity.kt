@@ -109,8 +109,29 @@ fun ErPiottaApp(repo: PiotaRepository) {
     var navState by remember { mutableStateOf(ErPiottaNavState()) }
     var kidFilter by remember { mutableStateOf(KidFilter.ALL) }
     var isSyncing by remember { mutableStateOf(false) }
+    var syncOffline by remember { mutableStateOf(false) }
+    var lastSyncedIso by remember { mutableStateOf(repo.lastSyncedAtIso()) }
+    var tokenWarnings by remember { mutableStateOf<List<String>>(emptyList()) }
     var showIconLightbox by remember { mutableStateOf(false) }
     var showTandemInfo by remember { mutableStateOf(false) }
+
+    val staleHours: Long? = remember(lastSyncedIso) {
+        try {
+            if (lastSyncedIso.isBlank()) null
+            else ChronoUnit.HOURS.between(Instant.parse(lastSyncedIso), Instant.now())
+        } catch (_: Exception) {
+            null
+        }
+    }
+    val isStaleData = syncOffline || (staleHours == null) || (staleHours >= 12L)
+    val syncLabel = remember(lastSyncedIso, syncOffline, isSyncing) {
+        when {
+            isSyncing -> "Sincronizzazione..."
+            syncOffline -> "OFFLINE (cache locale)"
+            lastSyncedIso.length >= 16 -> "Sync ${lastSyncedIso.substring(5, 16).replace('T', ' ')}"
+            else -> "Mai sincronizzato"
+        }
+    }
 
     // Intercept system Back gesture/button whenever inside a detail screen, modal sheet, or non-root tab!
     BackHandler(enabled = navState.canNavigateBack) {
@@ -131,11 +152,15 @@ fun ErPiottaApp(repo: PiotaRepository) {
             val synced = repo.syncFromServer()
             isSyncing = false
             if (synced != null) {
-                items = synced.first
-                logs = synced.second
+                syncOffline = false
+                items = synced.items
+                logs = synced.logs
+                lastSyncedIso = synced.lastSyncedAtIso
+                tokenWarnings = synced.tokenWarnings
                 if (showToast) snackbar.showSnackbar("Sincronizzato con Er Piotta (${items.size} elementi)")
-            } else if (showToast) {
-                snackbar.showSnackbar("Modalità offline: uso dati locali in cache")
+            } else {
+                syncOffline = true
+                if (showToast) snackbar.showSnackbar("⚠️ OFFLINE: impossibile raggiungere pupurabbux (LAN/Tailscale)")
             }
         }
     }
@@ -213,9 +238,10 @@ fun ErPiottaApp(repo: PiotaRepository) {
                                     )
                                 }
                                 Text(
-                                    text = "Tandem IMS · Ale P3 & Seby P1",
+                                    text = "Tandem IMS · $syncLabel",
                                     fontSize = 11.sp,
-                                    color = PiotaColors.Muted,
+                                    color = if (isStaleData) Color(0xFFDC2626) else PiotaColors.Muted,
+                                    fontWeight = if (isStaleData) FontWeight.Bold else FontWeight.Normal,
                                 )
                             }
                         }
@@ -237,6 +263,43 @@ fun ErPiottaApp(repo: PiotaRepository) {
                         }
                     },
                 )
+                if (isStaleData && !isSyncing) {
+                    Surface(
+                        color = Color(0xFFDC2626),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { refreshFromServer(showToast = true) },
+                    ) {
+                        val msg = if (syncOffline) {
+                            "⚠️ OFFLINE — Dati non aggiornati! Controlla WiFi/Tailscale e tocca per riprovare"
+                        } else if (staleHours != null) {
+                            "⚠️ DATI VECCHI (${staleHours}h fa) — Tocca qui per aggiornare"
+                        } else {
+                            "⚠️ DATI IN CACHE LOCALE — Tocca qui per sincronizzare con pupurabbux"
+                        }
+                        Text(
+                            text = msg,
+                            color = Color.White,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        )
+                    }
+                }
+                if (tokenWarnings.isNotEmpty()) {
+                    Surface(
+                        color = Color(0xFFFEF3C7),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = tokenWarnings.first(),
+                            color = Color(0xFF92400E),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                        )
+                    }
+                }
                 HorizontalDivider(color = PiotaColors.Border)
             }
         },

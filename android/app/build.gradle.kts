@@ -13,11 +13,12 @@ android {
         applicationId = "org.carlessos.erpiotta"
         minSdk = 29
         targetSdk = 35
-        versionCode = 10
-        versionName = "0.4.7"
+        versionCode = 12
+        versionName = "0.4.9"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "API_BASE_URL", "\"http://192.168.86.234:7107\"")
+        buildConfigField("String", "API_BASE_URL", "\"http://192.168.1.182:7107\"")
+        buildConfigField("String", "API_FALLBACK_URL", "\"http://100.64.182.83:7107\"")
     }
 
     buildTypes {

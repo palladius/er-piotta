@@ -20,10 +20,25 @@ private data class LocalItemOverride(
 )
 
 @Serializable
+private data class TokenHealthPayload(
+    val overall_status: String = "ok",
+    val warnings: List<String> = emptyList(),
+)
+
+@Serializable
 private data class MobileFeedResponse(
     val ok: Boolean = false,
+    val last_synced_at: String? = null,
     val items: List<RawFeedItem> = emptyList(),
     val kid_logs: List<KidLogEntry> = emptyList(),
+    val token_health: TokenHealthPayload? = null,
+)
+
+data class SyncOutcome(
+    val items: List<PiotaItem>,
+    val logs: List<KidLogEntry>,
+    val lastSyncedAtIso: String,
+    val tokenWarnings: List<String>,
 )
 
 class PiotaRepository(private val context: Context) {
@@ -145,66 +160,90 @@ class PiotaRepository(private val context: Context) {
         }
     }
 
-    suspend fun syncFromServer(): Pair<List<PiotaItem>, List<KidLogEntry>>? = withContext(Dispatchers.IO) {
-        try {
-            val conn = (URL("${BuildConfig.API_BASE_URL}/api/mobile-feed").openConnection() as HttpURLConnection).apply {
-                connectTimeout = 3500
-                readTimeout = 4500
-                requestMethod = "GET"
-            }
-            if (conn.responseCode == 200) {
-                val txt = conn.inputStream.bufferedReader().use { it.readText() }
-                val resp = json.decodeFromString<MobileFeedResponse>(txt)
-                if (resp.ok && resp.items.isNotEmpty()) {
-                    val encodedItems = json.encodeToString(resp.items)
-                    prefs.edit().putString("cached_feed_json", encodedItems).apply()
-                    if (resp.kid_logs.isNotEmpty()) {
-                        prefs.edit().putString("kid_logs_json", json.encodeToString(resp.kid_logs)).apply()
-                    }
-                    return@withContext parseAndFilter(encodedItems) to (if (resp.kid_logs.isNotEmpty()) resp.kid_logs else loadLocalLogs())
+    private val candidateBaseUrls: List<String> = listOf(
+        BuildConfig.API_BASE_URL,
+        BuildConfig.API_FALLBACK_URL,
+    ).map { it.trimEnd('/') }.filter { it.isNotBlank() }.distinct()
+
+    fun lastSyncedAtIso(): String = prefs.getString("last_synced_at_iso", "") ?: ""
+
+    suspend fun syncFromServer(): SyncOutcome? = withContext(Dispatchers.IO) {
+        for (baseUrl in candidateBaseUrls) {
+            try {
+                val conn = (URL("$baseUrl/api/mobile-feed").openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 2500
+                    readTimeout = 4500
+                    requestMethod = "GET"
                 }
+                if (conn.responseCode == 200) {
+                    val txt = conn.inputStream.bufferedReader().use { it.readText() }
+                    val resp = json.decodeFromString<MobileFeedResponse>(txt)
+                    if (resp.ok && resp.items.isNotEmpty()) {
+                        val encodedItems = json.encodeToString(resp.items)
+                        val syncedIso = resp.last_synced_at ?: Instant.now().toString()
+                        prefs.edit()
+                            .putString("cached_feed_json", encodedItems)
+                            .putString("last_synced_at_iso", syncedIso)
+                            .apply()
+                        if (resp.kid_logs.isNotEmpty()) {
+                            prefs.edit().putString("kid_logs_json", json.encodeToString(resp.kid_logs)).apply()
+                        }
+                        return@withContext SyncOutcome(
+                            items = parseAndFilter(encodedItems),
+                            logs = if (resp.kid_logs.isNotEmpty()) resp.kid_logs else loadLocalLogs(),
+                            lastSyncedAtIso = syncedIso,
+                            tokenWarnings = resp.token_health?.warnings ?: emptyList(),
+                        )
+                    }
+                }
+            } catch (_: Exception) {
+                // Try next candidate URL (LAN -> Tailscale)
             }
-            null
-        } catch (_: Exception) {
-            null
         }
+        null
     }
 
     suspend fun pushLogToServer(entry: KidLogEntry, syncSeptober: Boolean): Boolean = withContext(Dispatchers.IO) {
-        try {
-            val conn = (URL("${BuildConfig.API_BASE_URL}/api/piotta-log").openConnection() as HttpURLConnection).apply {
-                connectTimeout = 3000
-                readTimeout = 5000
-                requestMethod = "POST"
-                doOutput = true
-                setRequestProperty("Content-Type", "application/json")
-            }
-            val body = """{"kid":${json.encodeToString(entry.kid)},"topic":${json.encodeToString(entry.topic)},"subtopic":${json.encodeToString(entry.subtopic)},"text":${json.encodeToString(entry.text)},"score":${json.encodeToString(entry.score)},"author":${json.encodeToString(entry.author)},"item_id":${json.encodeToString(entry.itemId)},"sync_septober":$syncSeptober}"""
-            conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-            conn.responseCode in 200..299
-        } catch (_: Exception) {
-            false
-        }
-    }
-
-    suspend fun pushTicketPatchToServer(itemId: String, archived: Boolean? = null, snoozedUntil: String? = null, note: String? = null) =
-        withContext(Dispatchers.IO) {
+        val body = """{"kid":${json.encodeToString(entry.kid)},"topic":${json.encodeToString(entry.topic)},"subtopic":${json.encodeToString(entry.subtopic)},"text":${json.encodeToString(entry.text)},"score":${json.encodeToString(entry.score)},"author":${json.encodeToString(entry.author)},"item_id":${json.encodeToString(entry.itemId)},"sync_septober":$syncSeptober}"""
+        for (baseUrl in candidateBaseUrls) {
             try {
-                val conn = (URL("${BuildConfig.API_BASE_URL}/api/ticket").openConnection() as HttpURLConnection).apply {
+                val conn = (URL("$baseUrl/api/piotta-log").openConnection() as HttpURLConnection).apply {
                     connectTimeout = 2500
-                    readTimeout = 3500
+                    readTimeout = 5000
                     requestMethod = "POST"
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json")
                 }
-                val fields = mutableListOf("\"id\":${json.encodeToString(itemId)}")
-                if (archived != null) fields.add("\"archived\":$archived")
-                if (snoozedUntil != null) fields.add("\"snoozed_until\":${json.encodeToString(snoozedUntil)}")
-                if (note != null) fields.add("\"note\":${json.encodeToString(note)}")
-                conn.outputStream.use { it.write("{${fields.joinToString(",")}}".toByteArray(Charsets.UTF_8)) }
-                conn.responseCode
+                conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                if (conn.responseCode in 200..299) return@withContext true
             } catch (_: Exception) {
-                // Offline-resilient: local SharedPreferences already saved
+                // Try next candidate URL
+            }
+        }
+        false
+    }
+
+    suspend fun pushTicketPatchToServer(itemId: String, archived: Boolean? = null, snoozedUntil: String? = null, note: String? = null) =
+        withContext(Dispatchers.IO) {
+            val fields = mutableListOf("\"id\":${json.encodeToString(itemId)}")
+            if (archived != null) fields.add("\"archived\":$archived")
+            if (snoozedUntil != null) fields.add("\"snoozed_until\":${json.encodeToString(snoozedUntil)}")
+            if (note != null) fields.add("\"note\":${json.encodeToString(note)}")
+            val payload = "{${fields.joinToString(",")}}".toByteArray(Charsets.UTF_8)
+            for (baseUrl in candidateBaseUrls) {
+                try {
+                    val conn = (URL("$baseUrl/api/ticket").openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 2000
+                        readTimeout = 3500
+                        requestMethod = "POST"
+                        doOutput = true
+                        setRequestProperty("Content-Type", "application/json")
+                    }
+                    conn.outputStream.use { it.write(payload) }
+                    if (conn.responseCode in 200..299) return@withContext
+                } catch (_: Exception) {
+                    // Try next candidate URL; offline-resilient via SharedPreferences
+                }
             }
         }
 
