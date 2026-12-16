@@ -621,7 +621,7 @@ class PiotaHandler(http.server.SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    socketserver.TCPServer.allow_reuse_address = True
-    with socketserver.TCPServer(("0.0.0.0", PORT), PiotaHandler) as httpd:
+    socketserver.ThreadingTCPServer.allow_reuse_address = True
+    with socketserver.ThreadingTCPServer(("0.0.0.0", PORT), PiotaHandler) as httpd:
         print(f"Serving er-piotta on http://0.0.0.0:{PORT}")
         httpd.serve_forever()

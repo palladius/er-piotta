@@ -165,17 +165,23 @@ class PiotaRepository(private val context: Context) {
         BuildConfig.API_FALLBACK_URL,
     ).map { it.trimEnd('/') }.filter { it.isNotBlank() }.distinct()
 
+    @Volatile
+    var lastSyncError: String = ""
+        private set
+
     fun lastSyncedAtIso(): String = prefs.getString("last_synced_at_iso", "") ?: ""
 
     suspend fun syncFromServer(): SyncOutcome? = withContext(Dispatchers.IO) {
+        val errs = mutableListOf<String>()
         for (baseUrl in candidateBaseUrls) {
             try {
                 val conn = (URL("$baseUrl/api/mobile-feed").openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 2500
-                    readTimeout = 4500
+                    connectTimeout = 3500
+                    readTimeout = 12000
                     requestMethod = "GET"
                 }
-                if (conn.responseCode == 200) {
+                val code = conn.responseCode
+                if (code == 200) {
                     val txt = conn.inputStream.bufferedReader().use { it.readText() }
                     val resp = json.decodeFromString<MobileFeedResponse>(txt)
                     if (resp.ok && resp.items.isNotEmpty()) {
@@ -188,18 +194,24 @@ class PiotaRepository(private val context: Context) {
                         if (resp.kid_logs.isNotEmpty()) {
                             prefs.edit().putString("kid_logs_json", json.encodeToString(resp.kid_logs)).apply()
                         }
+                        lastSyncError = ""
                         return@withContext SyncOutcome(
                             items = parseAndFilter(encodedItems),
                             logs = if (resp.kid_logs.isNotEmpty()) resp.kid_logs else loadLocalLogs(),
                             lastSyncedAtIso = syncedIso,
                             tokenWarnings = resp.token_health?.warnings ?: emptyList(),
                         )
+                    } else {
+                        errs.add("$baseUrl: empty feed")
                     }
+                } else {
+                    errs.add("$baseUrl: HTTP $code")
                 }
-            } catch (_: Exception) {
-                // Try next candidate URL (LAN -> Tailscale)
+            } catch (e: Exception) {
+                errs.add("$baseUrl: ${e.javaClass.simpleName}: ${e.message?.take(60)}")
             }
         }
+        lastSyncError = errs.joinToString(" | ")
         null
     }
 

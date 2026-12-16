@@ -271,7 +271,9 @@ fun ErPiottaApp(repo: PiotaRepository) {
                             .clickable { refreshFromServer(showToast = true) },
                     ) {
                         val msg = if (syncOffline) {
-                            "⚠️ OFFLINE — Dati non aggiornati! Controlla WiFi/Tailscale e tocca per riprovare"
+                            val detail = repo.lastSyncError.take(90)
+                            if (detail.isNotBlank()) "⚠️ OFFLINE ($detail) · Tocca per riprovare"
+                            else "⚠️ OFFLINE — Controlla Tailscale/WiFi e tocca per riprovare"
                         } else if (staleHours != null) {
                             "⚠️ DATI VECCHI (${staleHours}h fa) — Tocca qui per aggiornare"
                         } else {
