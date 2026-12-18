@@ -39,6 +39,7 @@ private data class MobileFeedResponse(
     val last_synced_at: String? = null,
     val items: List<RawFeedItem> = emptyList(),
     val kid_logs: List<KidLogEntry> = emptyList(),
+    val photo_albums: List<PhotoAlbumItem> = emptyList(),
     val token_health: TokenHealthPayload? = null,
     val watchdog: WatchdogPayload? = null,
 )
@@ -46,6 +47,7 @@ private data class MobileFeedResponse(
 data class SyncOutcome(
     val items: List<PiotaItem>,
     val logs: List<KidLogEntry>,
+    val photos: List<PhotoAlbumItem>,
     val lastSyncedAtIso: String,
     val tokenWarnings: List<String>,
     val watchdogAlert: String? = null,
@@ -100,6 +102,32 @@ class PiotaRepository(private val context: Context) {
                 ).thenByDescending { it.primaryDate }
             )
             .toList()
+    }
+
+    fun loadPhotoAlbums(items: List<PiotaItem>): List<PhotoAlbumItem> {
+        val rawStr = prefs.getString("photo_albums_json", null)
+            ?: try {
+                context.assets.open("photo_albums.json").bufferedReader().use { it.readText() }
+            } catch (_: Exception) {
+                null
+            }
+        val enriched = if (!rawStr.isNullOrBlank()) {
+            try {
+                json.decodeFromString<List<PhotoAlbumItem>>(rawStr)
+            } catch (_: Exception) {
+                emptyList()
+            }
+        } else {
+            emptyList()
+        }
+        val byUrl = linkedMapOf<String, PhotoAlbumItem>()
+        enriched.forEach { byUrl[it.url] = it }
+        extractPhotoAlbums(items).forEach { fallback ->
+            if (!byUrl.containsKey(fallback.url)) {
+                byUrl[fallback.url] = fallback
+            }
+        }
+        return byUrl.values.sortedByDescending { it.dateIso }
     }
 
     fun extractPhotoAlbums(items: List<PiotaItem>): List<PhotoAlbumItem> {
@@ -214,11 +242,16 @@ class PiotaRepository(private val context: Context) {
                         if (resp.kid_logs.isNotEmpty()) {
                             prefs.edit().putString("kid_logs_json", json.encodeToString(resp.kid_logs)).apply()
                         }
+                        if (resp.photo_albums.isNotEmpty()) {
+                            prefs.edit().putString("photo_albums_json", json.encodeToString(resp.photo_albums)).apply()
+                        }
                         lastSyncError = ""
+                        val parsedItems = parseAndFilter(encodedItems)
                         val wdAlert = if (resp.watchdog?.is_stale_alert == true) resp.watchdog.message else null
                         return@withContext SyncOutcome(
-                            items = parseAndFilter(encodedItems),
+                            items = parsedItems,
                             logs = if (resp.kid_logs.isNotEmpty()) resp.kid_logs else loadLocalLogs(),
+                            photos = loadPhotoAlbums(parsedItems),
                             lastSyncedAtIso = syncedIso,
                             tokenWarnings = resp.token_health?.warnings ?: emptyList(),
                             watchdogAlert = wdAlert,

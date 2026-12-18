@@ -77,14 +77,18 @@ data class KidLogEntry(
     val septoberLink: String = "",
 )
 
+@Serializable
 data class PhotoAlbumItem(
     val url: String,
-    val provider: String,
-    val kidCode: String,
-    val activity: String,
-    val title: String,
-    val dateIso: String,
-    val emailId: String,
+    val provider: String = "Google Photos",
+    @SerialName("kid_code") val kidCode: String = "A+S",
+    val teacher: String = "Tandem IMS",
+    val activity: String = "Classe",
+    val title: String = "Album Foto",
+    @SerialName("date_iso") val dateIso: String = "",
+    @SerialName("cover_url") val coverUrl: String = "",
+    @SerialName("photo_count") val photoCount: Int = 0,
+    @SerialName("email_id") val emailId: String = "",
 )
 
 data class PiotaItem(

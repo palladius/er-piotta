@@ -349,11 +349,20 @@ class PiotaHandler(http.server.SimpleHTTPRequestHandler):
                         token_health = json.load(f)
                 except Exception:
                     pass
+            albums_path = os.path.join(PVT_ROOT, "data", "photo_albums_enriched.json")
+            photo_albums = []
+            if os.path.exists(albums_path):
+                try:
+                    with open(albums_path, "r", encoding="utf-8") as f:
+                        photo_albums = json.load(f)
+                except Exception:
+                    photo_albums = []
             return self._send_json(200, {
                 "ok": True,
                 "last_synced_at": _get_last_synced_iso(items),
                 "items": items,
                 "kid_logs": kid_logs,
+                "photo_albums": photo_albums,
                 "token_health": token_health,
             })
 

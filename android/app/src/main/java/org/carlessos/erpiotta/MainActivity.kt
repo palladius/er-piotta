@@ -104,7 +104,7 @@ fun ErPiottaApp(repo: PiotaRepository) {
 
     var items by remember { mutableStateOf(repo.loadOfflineFeed()) }
     var logs by remember { mutableStateOf(repo.loadLocalLogs()) }
-    val photos = remember(items) { repo.extractPhotoAlbums(items) }
+    var photos by remember { mutableStateOf(repo.loadPhotoAlbums(items)) }
 
     var navState by remember { mutableStateOf(ErPiottaNavState()) }
     var kidFilter by remember { mutableStateOf(KidFilter.ALL) }
@@ -157,6 +157,7 @@ fun ErPiottaApp(repo: PiotaRepository) {
                 syncOffline = false
                 items = synced.items
                 logs = synced.logs
+                photos = synced.photos
                 lastSyncedIso = synced.lastSyncedAtIso
                 tokenWarnings = synced.tokenWarnings
                 watchdogAlert = synced.watchdogAlert
@@ -375,7 +376,7 @@ fun ErPiottaApp(repo: PiotaRepository) {
                             modifier = Modifier.weight(1f),
                         )
                         CompactColorNavItem(
-                            label = "Log",
+                            label = "Foto",
                             icon = Icons.Outlined.PhotoLibrary,
                             selected = navState.activeTab == PiotaTab.LOGS_AND_PHOTOS,
                             activeColor = Color(0xFF7C3AED),
