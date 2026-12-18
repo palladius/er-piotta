@@ -195,6 +195,7 @@ class PiotaRepository(private val context: Context) {
                     connectTimeout = 3500
                     readTimeout = 12000
                     requestMethod = "GET"
+                    setRequestProperty("User-Agent", "ErPiotta/0.5.0")
                     if (apiKey.isNotBlank()) {
                         setRequestProperty("X-Piotta-Key", apiKey)
                     }
