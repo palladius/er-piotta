@@ -226,20 +226,28 @@ private fun buildSynopsisData(items: List<PiotaItem>, emptyMsg: String): Synopsi
 
 private fun buildAleSynopsis(items: List<PiotaItem>): SynopsisData {
     val today = java.time.LocalDate.now().toString()
+    val recentAlertCutoff = java.time.LocalDate.now().minusDays(3).toString()
     val in7d = java.time.LocalDate.now().plusDays(8).toString()
     val upcoming = items.filter {
         !it.isArchived && it.kidCode == "Ale" && it.isActionRequired &&
-            (it.type == "alert" || (it.primaryDate >= today && it.primaryDate <= in7d))
+            (
+                (it.type == "alert" && it.primaryDate >= recentAlertCutoff) ||
+                    (it.primaryDate >= today && it.primaryDate <= in7d)
+                )
     }
     return buildSynopsisData(upcoming, "Tutto tranquillo nei prossimi 7 giorni.")
 }
 
 private fun buildSebySynopsis(items: List<PiotaItem>): SynopsisData {
     val today = java.time.LocalDate.now().toString()
+    val recentAlertCutoff = java.time.LocalDate.now().minusDays(3).toString()
     val in7d = java.time.LocalDate.now().plusDays(8).toString()
     val upcoming = items.filter {
         !it.isArchived && it.kidCode == "Seb" && it.isActionRequired &&
-            (it.type == "alert" || (it.primaryDate >= today && it.primaryDate <= in7d))
+            (
+                (it.type == "alert" && it.primaryDate >= recentAlertCutoff) ||
+                    (it.primaryDate >= today && it.primaryDate <= in7d)
+                )
     }
     return buildSynopsisData(upcoming, "Tutto tranquillo nei prossimi 7 giorni.")
 }
