@@ -103,10 +103,29 @@ fun WeeklyCalendarScreen(
         filteredEvents.groupBy { it.primaryDate }
     }
 
-    // Current week Monday
-    val baseMonday = remember(referenceToday, weekOffset) {
-        val delta = (1 - referenceToday.dayOfWeek.value).toLong()
-        referenceToday.plusDays(delta + weekOffset * 7L)
+    // On Sat/Sun, if this weekend has no remaining events, weekOffset=0 targets NEXT Monday automatically!
+    val thisMonday = remember(referenceToday) {
+        referenceToday.minusDays((referenceToday.dayOfWeek.value - 1).toLong())
+    }
+    val remainingWeekendHasEvents = remember(referenceToday, thisMonday, eventsByDate) {
+        val sat = thisMonday.plusDays(5)
+        val sun = thisMonday.plusDays(6)
+        when (referenceToday.dayOfWeek) {
+            DayOfWeek.SATURDAY -> !eventsByDate[sat.toString()].isNullOrEmpty() || !eventsByDate[sun.toString()].isNullOrEmpty()
+            DayOfWeek.SUNDAY -> !eventsByDate[sun.toString()].isNullOrEmpty()
+            else -> false
+        }
+    }
+    val baseMonday = remember(referenceToday, thisMonday, remainingWeekendHasEvents, weekOffset) {
+        val anchorMonday = if (
+            (referenceToday.dayOfWeek == DayOfWeek.SATURDAY || referenceToday.dayOfWeek == DayOfWeek.SUNDAY) &&
+            !remainingWeekendHasEvents
+        ) {
+            thisMonday.plusDays(7)
+        } else {
+            thisMonday
+        }
+        anchorMonday.plusDays(weekOffset * 7L)
     }
     val weekFullDays = remember(baseMonday) { (0L..6L).map { baseMonday.plusDays(it) } }
     val weekHasWeekendEvents = remember(weekFullDays, eventsByDate) {

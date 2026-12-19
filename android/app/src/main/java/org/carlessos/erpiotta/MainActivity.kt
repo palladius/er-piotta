@@ -505,7 +505,7 @@ fun ErPiottaApp(repo: PiotaRepository) {
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Icon(Icons.Outlined.Phone, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Text("  Chiama Tandem · +41 43 500 10 30", fontWeight = FontWeight.SemiBold)
+                        Text("  Chiama +41 43 500 10 30", fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
                     OutlinedButton(
                         onClick = { openExternalUrl("https://maps.google.com/?q=Tandem+IMS+Seefeldstrasse+111+8008+Zurich") },
