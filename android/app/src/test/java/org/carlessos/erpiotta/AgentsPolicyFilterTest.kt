@@ -68,4 +68,45 @@ class AgentsPolicyFilterTest {
         assertEquals("Marvin Biehl <mbiehl@tandem-ims.ch>", item.fromLine)
         assertEquals("20261119 12:18", item.timestampYmdHm)
     }
+
+    @Test
+    fun classifiesPiotaAlertKidBadgesAccurately() {
+        val p1 = AgentsPolicyFilter.toPiotaItem(
+            RawFeedItem(
+                id = "alert_p1-new-photos-up-for-art",
+                type = "alert",
+                title = "P1- New photos up for Art",
+                targetKids = listOf("Ale", "Seby"),
+                kidCode = "A+S",
+                createdDate = "2026-12-17",
+            ),
+            "2026-12-19",
+        )
+        val p3 = AgentsPolicyFilter.toPiotaItem(
+            RawFeedItem(
+                id = "alert_p3-new-photos-up-in-art-album",
+                type = "alert",
+                title = "P3- New Photos up in Art Album",
+                targetKids = listOf("Ale", "Seby"),
+                kidCode = "A+S",
+                createdDate = "2026-12-17",
+            ),
+            "2026-12-19",
+        )
+        val both = AgentsPolicyFilter.toPiotaItem(
+            RawFeedItem(
+                id = "alert_collection-for-the-art-room-trash-to-treasure",
+                type = "alert",
+                title = "Collection for the Art Room - Trash to Treasure",
+                targetKids = listOf("Ale", "Seby"),
+                kidCode = "A+S",
+                createdDate = "2026-12-16",
+            ),
+            "2026-12-19",
+        )
+        assertEquals("Seb", p1.kidCode)
+        assertEquals("Ale", p3.kidCode)
+        assertEquals("A+S", both.kidCode)
+        assertTrue(both.provenanceDetail.contains("attiva"))
+    }
 }

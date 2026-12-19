@@ -198,11 +198,20 @@ object AgentsPolicyFilter {
             .replace(Regex("""\b(?:SATS|SATs|SATZ|Satz)\b"""), "Compito in classe")
             .trim()
 
+        val titleHasP3 = Regex("""\b(?:P3|PR\s*3|Primary\s*3)\b""", RegexOption.IGNORE_CASE).containsMatchIn(raw.title)
+        val titleHasP1 = Regex("""\b(?:P1|PR\s*1|Primary\s*1)\b""", RegexOption.IGNORE_CASE).containsMatchIn(raw.title)
+        val targetHasAle = raw.targetKids.any { it.equals("Ale", true) }
+        val targetHasSeby = raw.targetKids.any { it.equals("Seby", true) || it.equals("Seb", true) }
         val kidCode = when {
+            titleHasP3 && !titleHasP1 -> "Ale"
+            titleHasP1 && !titleHasP3 -> "Seb"
+            titleHasP3 && titleHasP1 -> "A+S"
             raw.kidCode == "Ale" -> "Ale"
             raw.kidCode == "Seb" -> "Seb"
-            raw.title.contains("P3", ignoreCase = true) || raw.targetKids.any { it.equals("Ale", true) } -> "Ale"
-            raw.title.contains("P1", ignoreCase = true) || raw.targetKids.any { it.equals("Seby", true) } -> "Seb"
+            raw.kidCode == "A+S" -> "A+S"
+            targetHasAle && targetHasSeby -> "A+S"
+            targetHasAle -> "Ale"
+            targetHasSeby -> "Seb"
             else -> "A+S"
         }
 
@@ -231,7 +240,7 @@ object AgentsPolicyFilter {
             ProvenanceKind.WHATSAPP -> "Priyanka · Tandem Primary 1"
             ProvenanceKind.AI_AUTO -> "Er Piotta AI · Piotta AI GCal"
             ProvenanceKind.GCAL -> if (kidCode == "Ale") "Google Calendar Primary 3 (Ale)" else "Google Calendar Primary 1 (Seby)"
-            ProvenanceKind.PIOTA_LEGACY -> raw.senderName ?: "Tandem IMS (Archivio Piota)"
+            ProvenanceKind.PIOTA_LEGACY -> raw.senderName ?: "Tandem IMS (Piota)"
         }
 
         val provDetail = when (provenance) {
@@ -239,7 +248,7 @@ object AgentsPolicyFilter {
             ProvenanceKind.WHATSAPP -> "Gruppo genitori Tandem (allowlist read-only)"
             ProvenanceKind.AI_AUTO -> "Promemoria generato dall'AI su Piotta AI GCal"
             ProvenanceKind.GCAL -> "Evento ufficiale dal Google Classroom di classe"
-            ProvenanceKind.PIOTA_LEGACY -> "Comunicazione dalla vecchia app Piota (dismessa)"
+            ProvenanceKind.PIOTA_LEGACY -> "Comunicazione dall'app ufficiale Piota Schools (attiva)"
         }
 
         val cleanBody = raw.body

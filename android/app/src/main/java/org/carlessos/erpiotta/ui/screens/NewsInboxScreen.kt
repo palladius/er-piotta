@@ -48,16 +48,24 @@ fun NewsInboxScreen(
     var query by remember { mutableStateOf("") }
     var showArchived by remember { mutableStateOf(false) }
 
-    val filtered = items.filter { it ->
-        val matchArch = if (showArchived) it.isArchived else !it.isArchived
-        val matchKid = kidFilter == KidFilter.ALL || it.kidCode == kidFilter.code || it.kidCode == "A+S"
-        val q = query.trim().lowercase()
-        val matchQ = q.isEmpty() ||
-            it.cleanTitle.lowercase().contains(q) ||
-            it.fromLine.lowercase().contains(q) ||
-            it.snippet.lowercase().contains(q)
-        matchArch && matchKid && matchQ
-    }
+    val filtered = items
+        .filter { it ->
+            val matchArch = if (showArchived) it.isArchived else !it.isArchived
+            val matchKid = kidFilter == KidFilter.ALL || it.kidCode == kidFilter.code || it.kidCode == "A+S"
+            val q = query.trim().lowercase()
+            val matchQ = q.isEmpty() ||
+                it.cleanTitle.lowercase().contains(q) ||
+                it.fromLine.lowercase().contains(q) ||
+                it.snippet.lowercase().contains(q)
+            matchArch && matchKid && matchQ
+        }
+        .sortedWith(
+            // Put real communications (PIOTA / EMAIL / WA alerts) at the top newest-first,
+            // so recent Piota/Email notices are never buried under 40+ future GCAL calendar events.
+            compareBy<PiotaItem>({ if (it.type == "alert") 0 else 1 })
+                .thenByDescending { if (it.type == "alert") it.primaryDate else "" }
+                .thenBy { if (it.type != "alert") it.primaryDate else "" }
+        )
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -77,7 +85,7 @@ fun NewsInboxScreen(
                     value = query,
                     onValueChange = { query = it },
                     leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = PiotaColors.Muted) },
-                    placeholder = { Text("Cerca email, docenti, WA...", fontSize = 13.sp) },
+                    placeholder = { Text("Cerca Piota, email, docenti, WA...", fontSize = 13.sp) },
                     singleLine = true,
                     shape = RoundedCornerShape(8.dp),
                     modifier = Modifier.weight(1f),
